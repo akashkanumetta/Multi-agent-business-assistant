@@ -1,0 +1,53 @@
+# ============================================
+# ProposalFlow AI - Docker Ignore
+# ============================================
+
+# Environment files (secrets should come via Docker env vars)
+.env
+.env.example
+.env.local
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.tox/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Data directories (mounted as volumes)
+data/
+postgres_data/
+
+# Tests
+tests/
+test.db
+
+# Documentation
+docs/
+*.md
+!requirements.txt
+
+# Docker
+docker-compose.yml
+docker-compose.override.yml
+Dockerfile
+frontend/Dockerfile
+
+# Misc
+*.log
+*.bak
+.DS_Store
+Thumbs.db

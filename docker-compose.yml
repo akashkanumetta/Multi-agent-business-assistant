@@ -1,0 +1,106 @@
+# ==============================================================================
+# ProposalFlow AI — Docker Compose Orchestration
+# ==============================================================================
+
+services:
+  # ── PostgreSQL 16 ──────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-proposalflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-proposalflow_secret_2024}
+      POSTGRES_DB: ${POSTGRES_DB:-proposalflow_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-proposalflow} -d ${POSTGRES_DB:-proposalflow_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app-network
+
+  # ── FastAPI Backend ────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://proposalflow:proposalflow_secret_2024@db:5432/proposalflow_db"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY}"
+      SECRET_KEY: "${SECRET_KEY:-change-me-in-production}"
+      FAISS_INDEX_PATH: "./data/faiss_index"
+      UPLOAD_DIR: "./data/uploads"
+      GENERATED_DIR: "./data/generated"
+      ENVIRONMENT: "${ENVIRONMENT:-development}"
+    env_file:
+      - .env
+    volumes:
+      - faiss_data:/app/data/faiss_index
+      - ./data/uploads:/app/data/uploads
+      - ./data/generated:/app/data/generated
+    networks:
+      - app-network
+
+  # ── Streamlit Frontend ────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://backend:8000
+    networks:
+      - app-network
+
+  # ── Nginx Reverse Proxy ───────────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - app-network
+
+  # ── pgAdmin (Development Only) ────────────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@proposalflow.ai}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    networks:
+      - app-network
+
+# ── Networks ─────────────────────────────────────────────────────────────────
+networks:
+  app-network:
+    driver: bridge
+
+# ── Volumes ──────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  faiss_data:
